@@ -40,6 +40,7 @@
       diffutils
       gnugrep
       jq
+      openssh
     ]
     ++ lib.optionals stdenv.hostPlatform.isLinux [
       trash-cli
