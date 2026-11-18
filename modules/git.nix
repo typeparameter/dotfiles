@@ -27,6 +27,12 @@
         "dag" = "log --graph --date-order --format=dag-node";
         "recommit" = "!d=$(date) && GIT_COMMITTER_DATE=\"$d\" git commit --amend --date=\"$d\"";
       };
+
+      url = {
+        "git@github.com:" = {
+          pushInsteadOf = "https://github.com/";
+        };
+      };
     };
   };
 

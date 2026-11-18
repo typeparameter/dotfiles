@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly DOTFILES_REPOSITORY='typeparameter/dotfiles'
+readonly DOTFILES_REPOSITORY_URL='https://github.com/typeparameter/dotfiles'
 readonly NIXPKGS_CHANNEL_URL='https://nixos.org/channels/nixpkgs-unstable'
 readonly HOME_MANAGER_CHANNEL_URL='https://github.com/nix-community/home-manager/archive/master.tar.gz'
 
@@ -90,28 +90,6 @@ prompt_required() {
   done
 }
 
-prompt_yes_no() {
-  local label="$1"
-  local value
-
-  while true; do
-    printf '%s [y/N]: ' "$label" >&3
-    IFS= read -r value <&3 || die 'Could not read from the terminal.'
-
-    case "$value" in
-      y|Y|yes|Yes|YES)
-        return 0
-        ;;
-      ''|n|N|no|No|NO)
-        return 1
-        ;;
-      *)
-        printf 'Please answer yes or no.\n' >&3
-        ;;
-    esac
-  done
-}
-
 run_nix_shell() {
   if [[ "$interactive" == 'true' ]]; then
     nix-shell "$@" <&3
@@ -174,7 +152,7 @@ info 'This installer will:'
 printf '%s\n' \
   '  - Add any missing nixpkgs and Home Manager channels' \
   '  - Update the nixpkgs and Home Manager channels' \
-  "  - Clone ${DOTFILES_REPOSITORY} into ~/.config/home-manager" \
+  "  - Clone ${DOTFILES_REPOSITORY_URL} into ~/.config/home-manager" \
   '  - Generate the local Home Manager configuration' \
   '  - Install and activate Home Manager'
 printf '\n'
@@ -244,20 +222,10 @@ nix-channel --update nixpkgs home-manager </dev/null
 mkdir -p "${home_directory}/.config"
 
 info 'Cloning the dotfiles repository...'
-dotfiles_https_repository="https://github.com/${DOTFILES_REPOSITORY}.git"
 if ! run_nix_shell -p git --run \
-  "git clone '${dotfiles_https_repository}' '${config_directory}'"
+  "git clone '${DOTFILES_REPOSITORY_URL}' '${config_directory}'"
 then
-  die "Could not clone '${dotfiles_https_repository}'. Check the repository URL and network connection."
-fi
-
-if [[ "$interactive" == 'true' ]] && prompt_yes_no 'Use SSH for future Git operations?'; then
-  dotfiles_ssh_repository="git@github.com:${DOTFILES_REPOSITORY}.git"
-  if ! run_nix_shell -p git --run \
-    "git -C '${config_directory}' remote set-url origin '${dotfiles_ssh_repository}'"
-  then
-    die "Could not change the Git origin to '${dotfiles_ssh_repository}'."
-  fi
+  die "Could not clone '${DOTFILES_REPOSITORY_URL}'. Check the repository URL and network connection."
 fi
 
 {
