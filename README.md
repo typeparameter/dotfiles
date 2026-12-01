@@ -4,7 +4,7 @@ These are my personal dotfiles for configuring development environments on macOS
 
 ## Installation
 
-A working Nix installation is required. The `nix`, `nix-channel`, and `nix-shell` commands must be available in the current shell.
+A working Nix installation is required. The `nix` command must be available in the current shell.
 
 Run the installer from an interactive terminal.
 
@@ -16,7 +16,6 @@ The installer performs the following steps.
 
 - Detect and confirm the username and home directory
 - Prompt for the Git user name and email
-- Update the `nixpkgs` and `home-manager` channels, adding them if needed
 - Clone this repository to `~/.config/home-manager`
 - Generate the machine-specific `local.nix`
 - Install and activate Home Manager
@@ -30,6 +29,24 @@ curl -fsSL https://raw.githubusercontent.com/typeparameter/dotfiles/main/install
 ```
 
 Non-interactive installs use the username from `id -un` and the current `$HOME` without configuring a Git identity.
+
+## Machine-specific configuration
+
+`local.nix` holds settings for one machine. The repository contains a placeholder, which the installer replaces with your settings. Changes to it stay local and are never committed.
+
+```nix
+{
+  system = "aarch64-darwin";
+
+  # Home Manager settings for this machine
+  module = { pkgs, ... }: {
+    home.username = "drew";
+    home.homeDirectory = "/Users/drew";
+  };
+}
+```
+
+When copying the configuration to a machine without git, write `local.nix` by hand.
 
 ## License
 
