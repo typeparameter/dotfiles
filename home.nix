@@ -5,6 +5,9 @@
   ...
 }:
 
+let
+  inputs = import ./.tack;
+in
 {
   imports = [
     ./local.nix
@@ -41,6 +44,7 @@
       gnugrep
       jq
       openssh
+      tack
     ]
     ++ lib.optionals stdenv.hostPlatform.isLinux [
       trash-cli
@@ -55,7 +59,14 @@
 
   nix = {
     package = pkgs.nix;
-    settings.experimental-features = [ "nix-command" "flakes" ];
+    settings = {
+      experimental-features = [ "nix-command" "flakes" ];
+      nix-path = [ "nixpkgs=${inputs.nixpkgs}" "home-manager=${inputs.home-manager}" ];
+    };
+
+    registry = {
+      nixpkgs.to = { type = "path"; path = inputs.nixpkgs; };
+    };
   };
 
   programs = {

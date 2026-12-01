@@ -4,7 +4,7 @@ These are my personal dotfiles for configuring development environments on macOS
 
 ## Installation
 
-A working Nix installation is required. The `nix`, `nix-channel`, and `nix-shell` commands must be available in the current shell.
+A working Nix installation is required. The `nix` and `nix-shell` commands must be available in the current shell.
 
 Run the installer from an interactive terminal.
 
@@ -16,7 +16,6 @@ The installer performs the following steps.
 
 - Detect and confirm the username and home directory
 - Prompt for the Git user name and email
-- Update the `nixpkgs` and `home-manager` channels, adding them if needed
 - Clone this repository to `~/.config/home-manager`
 - Generate the machine-specific `local.nix`
 - Install and activate Home Manager

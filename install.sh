@@ -3,12 +3,10 @@
 set -euo pipefail
 
 readonly DOTFILES_REPOSITORY_URL='https://github.com/typeparameter/dotfiles'
-readonly NIXPKGS_CHANNEL_URL='https://nixos.org/channels/nixpkgs-unstable'
-readonly HOME_MANAGER_CHANNEL_URL='https://github.com/nix-community/home-manager/archive/master.tar.gz'
+readonly DOTFILES_BRANCH="${DOTFILES_BRANCH:-main}"
 
 readonly COLOR_RED=$'\033[31m'
 readonly COLOR_GREEN=$'\033[32m'
-readonly COLOR_YELLOW=$'\033[33m'
 readonly COLOR_CYAN=$'\033[36m'
 readonly COLOR_RESET=$'\033[0m'
 
@@ -38,14 +36,6 @@ success() {
     printf '%s%s%s\n' "$COLOR_GREEN" "$*" "$COLOR_RESET"
   else
     printf '%s\n' "$*"
-  fi
-}
-
-warn() {
-  if [[ "$use_stderr_color" == 'true' ]]; then
-    printf '%swarning: %s%s\n' "$COLOR_YELLOW" "$*" "$COLOR_RESET" >&2
-  else
-    printf 'warning: %s\n' "$*" >&2
   fi
 }
 
@@ -90,25 +80,18 @@ prompt_required() {
   done
 }
 
-run_nix_shell() {
+run_attached() {
   if [[ "$interactive" == 'true' ]]; then
-    nix-shell "$@" <&3
+    "$@" <&3
   else
-    nix-shell "$@" </dev/null
+    "$@" </dev/null
   fi
 }
 
-warn_if_channel_differs() {
-  local channel_name="$1"
-  local configured_url="$2"
-  local expected_url="$3"
+tack_pin_store_path() {
+  local pin_name="$1"
 
-  if [[ "${configured_url%/}" != "${expected_url%/}" ]]; then
-    warn "The '${channel_name}' channel does not match the expected branch."
-    printf '  configured: %s\n' "$configured_url" >&2
-    printf '  expected:   %s\n' "$expected_url" >&2
-    printf '  Continuing with the configured channel.\n' >&2
-  fi
+  nix eval --raw --file "${config_directory}/.tack" "${pin_name}.outPath" </dev/null
 }
 
 nix_escape() {
@@ -128,7 +111,7 @@ if [[ -z "${NONINTERACTIVE:-}" ]] && : <>/dev/tty 2>/dev/null; then
 fi
 readonly interactive
 
-for command_name in nix nix-channel nix-shell; do
+for command_name in nix nix-shell; do
   if ! command -v "$command_name" >/dev/null 2>&1; then
     die 'Nix must be installed and available before running this installer.'
   fi
@@ -137,6 +120,10 @@ done
 if ! nix --version </dev/null >/dev/null 2>&1; then
   die 'Nix is installed but is not working for the current user.'
 fi
+
+# Home Manager's nix.conf doesn't exist until the first switch, so enable these
+# for every nix command here, including the ones Home Manager's installer runs.
+export NIX_CONFIG='extra-experimental-features = nix-command flakes'
 
 if ! username="$(id -un 2>/dev/null)" || [[ -z "$username" ]]; then
   die 'Could not determine the current username.'
@@ -150,8 +137,6 @@ fi
 printf '\n'
 info 'This installer will:'
 printf '%s\n' \
-  '  - Add any missing nixpkgs and Home Manager channels' \
-  '  - Update the nixpkgs and Home Manager channels' \
   "  - Clone ${DOTFILES_REPOSITORY_URL} into ~/.config/home-manager" \
   '  - Generate the local Home Manager configuration' \
   '  - Install and activate Home Manager'
@@ -187,43 +172,11 @@ if [[ -e "$config_directory" || -L "$config_directory" ]]; then
   die "An existing Home Manager configuration was found at '${config_directory}'. It will not be overwritten."
 fi
 
-if ! channel_list="$(nix-channel --list </dev/null)"; then
-  die 'Could not list the current Nix channels.'
-fi
-
-while read -r channel_name channel_url; do
-  case "$channel_name" in
-    nixpkgs)
-      nixpkgs_channel_url="$channel_url"
-      ;;
-    home-manager)
-      home_manager_channel_url="$channel_url"
-      ;;
-  esac
-done <<< "$channel_list"
-
-if [[ -z "${nixpkgs_channel_url:-}" ]]; then
-  info 'Adding the nixpkgs unstable channel...'
-  nix-channel --add "$NIXPKGS_CHANNEL_URL" nixpkgs </dev/null
-else
-  warn_if_channel_differs 'nixpkgs' "$nixpkgs_channel_url" "$NIXPKGS_CHANNEL_URL"
-fi
-
-if [[ -z "${home_manager_channel_url:-}" ]]; then
-  info 'Adding the Home Manager master channel...'
-  nix-channel --add "$HOME_MANAGER_CHANNEL_URL" home-manager </dev/null
-else
-  warn_if_channel_differs 'home-manager' "$home_manager_channel_url" "$HOME_MANAGER_CHANNEL_URL"
-fi
-
-info 'Updating the nixpkgs and Home Manager channels...'
-nix-channel --update nixpkgs home-manager </dev/null
-
 mkdir -p "${home_directory}/.config"
 
 info 'Cloning the dotfiles repository...'
-if ! run_nix_shell -p git --run \
-  "git clone '${DOTFILES_REPOSITORY_URL}' '${config_directory}'"
+if ! run_attached nix shell nixpkgs#git --command \
+  git clone --branch "$DOTFILES_BRANCH" "$DOTFILES_REPOSITORY_URL" "$config_directory"
 then
   die "Could not clone '${DOTFILES_REPOSITORY_URL}'. Check the repository URL and network connection."
 fi
@@ -248,14 +201,26 @@ EOF
   printf '%s\n' '}'
 } > "${config_directory}/local.nix"
 
+info 'Fetching the pinned nixpkgs and Home Manager...'
+if ! nixpkgs_path="$(tack_pin_store_path nixpkgs)" || [[ -z "$nixpkgs_path" ]]; then
+  die "Could not fetch the 'nixpkgs' pin from '${config_directory}/.tack'."
+fi
+if ! home_manager_path="$(tack_pin_store_path home-manager)" || [[ -z "$home_manager_path" ]]; then
+  die "Could not fetch the 'home-manager' pin from '${config_directory}/.tack'."
+fi
+
+# Point <nixpkgs> and <home-manager> at the pins rather than any channels
+# for this first run. Afterwards, nix.settings.nix-path in home.nix does this.
+export NIX_PATH="nixpkgs=${nixpkgs_path}:home-manager=${home_manager_path}"
+
 info 'Installing and activating Home Manager...'
-if ! (
-  export HOME="$home_directory"
-  export USER="$username"
-  unset XDG_CONFIG_HOME
-  cd "$config_directory"
-  run_nix_shell '<home-manager>' -A install
-); then
+
+export HOME="$home_directory"
+export USER="$username"
+unset XDG_CONFIG_HOME
+cd "$config_directory"
+
+if ! run_attached nix-shell "$home_manager_path" -A install; then
   die "Home Manager installation failed. The dotfiles checkout remains at '${config_directory}'."
 fi
 
