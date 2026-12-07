@@ -54,7 +54,12 @@
 
   nix = {
     package = pkgs.nix;
-    settings.experimental-features = [ "nix-command" "flakes" ];
+    settings = {
+      experimental-features = [ "nix-command" "flakes" ];
+
+      # Off for all of Nix, only so home-manager switch picks up edits to local.nix
+      eval-cache = false;
+    };
   };
 
   programs = {
