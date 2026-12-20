@@ -9,4 +9,9 @@
       keyid-format = "long";
     };
   };
+
+  services.gpg-agent = {
+    enable = true;
+    enableSshSupport = true;
+  };
 }
