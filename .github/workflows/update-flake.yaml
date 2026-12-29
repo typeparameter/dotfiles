@@ -30,11 +30,11 @@ jobs:
             -m "$(git log -1 --format=%b | sed -E "s|'github:([^/]+/[^/]+)/([0-9a-f]{7})[^']*'|\1@\2|")"
           git push --force origin update-flake
 
+          title=$(git log -1 --format=%s)
+          body=$(git log -1 --format='~~~%n%b~~~')
           pr=$(gh pr list --head update-flake --json number --jq '.[].number')
           if [ -n "$pr" ]; then
-            gh pr edit "$pr" \
-              --title "$(git log -1 --format=%s)" \
-              --body "$(git log -1 --format=%b)"
+            gh pr edit "$pr" --title "$title" --body "$body"
           else
-            gh pr create --fill
+            gh pr create --title "$title" --body "$body"
           fi
