@@ -37,4 +37,5 @@ jobs:
             gh pr edit "$pr" --title "$title" --body "$body"
           else
             gh pr create --title "$title" --body "$body"
+            gh pr merge update-flake --auto --rebase
           fi
