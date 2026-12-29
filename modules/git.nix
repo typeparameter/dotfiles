@@ -1,12 +1,6 @@
-{ config, ... }:
-
 {
   programs.git = {
     enable = true;
-
-    includes = [
-      { path = "${config.xdg.configHome}/git/config.local"; }
-    ];
 
     ignores = [
       ".DS_Store"
