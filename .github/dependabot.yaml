@@ -1,0 +1,25 @@
+version: 2
+updates:
+  - package-ecosystem: nix
+    directory: /
+    schedule:
+      interval: weekly
+    pull-request-branch-name:
+      template: "{prefix}/nix"
+    commit-message:
+      prefix: "chore(flake)"
+    groups:
+      inputs:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    pull-request-branch-name:
+      template: "{prefix}/actions"
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions:
+        patterns: ["*"]
