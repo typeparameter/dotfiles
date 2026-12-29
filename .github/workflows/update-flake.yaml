@@ -1,0 +1,40 @@
+name: Update flake
+on:
+  schedule:
+    - cron: "0 19 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  inputs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - name: Open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c update-flake
+          nix flake update --commit-lock-file
+          git diff --quiet "$GITHUB_SHA" && exit 0
+
+          nixpkgs=$(jq -r '.nodes.nixpkgs.locked.rev[:7]' flake.lock)
+          git commit --amend \
+            -m "chore(flake): update inputs (nixpkgs $nixpkgs)" \
+            -m "$(git log -1 --format=%b | sed -E "s|'github:([^/]+/[^/]+)/([0-9a-f]{7})[^']*'|\1@\2|")"
+          git push --force origin update-flake
+
+          pr=$(gh pr list --head update-flake --json number --jq '.[].number')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" \
+              --title "$(git log -1 --format=%s)" \
+              --body "$(git log -1 --format=%b)"
+          else
+            gh pr create --fill
+          fi
