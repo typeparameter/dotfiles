@@ -4,6 +4,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    labels: []
     pull-request-branch-name:
       template: "{prefix}/nix"
     commit-message:
@@ -16,6 +17,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    labels: []
     pull-request-branch-name:
       template: "{prefix}/actions"
     commit-message:
